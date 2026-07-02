@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#ffffff" />
+<title>Countle ∞</title>
+<style>
+  :root{
+    --bg:#ffffff; --ink:#343434; --blue:#3b5fa7; --blue-d:#2f4d88;
+    --grey:#797c7e; --empty:#d3d6d9; --line:#e6e8ec; --muted:#8a93a3;
+    --good:#2e9e6b; --bad:#d64545;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --eb:60px; --ec:44px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);}
+  body{min-height:100dvh;display:flex;flex-direction:column;align-items:center;
+    padding:max(10px,env(safe-area-inset-top)) 14px calc(24px+env(safe-area-inset-bottom));}
+  .wrap{width:100%;max-width:460px;}
+
+  header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:8px 2px 12px;}
+  .icon-btn{width:40px;height:40px;border-radius:50%;border:2px solid var(--ink);background:none;color:var(--ink);
+    font-size:20px;font-weight:800;cursor:pointer;display:grid;place-items:center;padding:0;justify-self:start;}
+  .icon-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}
+  .title{font-weight:900;font-size:30px;letter-spacing:2px;text-align:center;white-space:nowrap;}
+  .title .inf{color:var(--blue);font-size:22px;vertical-align:super;letter-spacing:0;}
+  .timer{justify-self:end;font-weight:800;font-size:26px;font-variant-numeric:tabular-nums;color:var(--ink);min-width:70px;text-align:right;}
+  .timer.low{color:var(--bad);}
+  .divider{width:100%;height:1px;background:var(--line);margin:0 0 16px;}
+
+  .target{margin:0 auto 16px;background:var(--blue);color:#fff;border-radius:8px;width:min(56%,240px);text-align:center;padding:8px 10px;}
+  .target .num{font-weight:900;font-size:clamp(44px,15vw,64px);line-height:1.1;font-variant-numeric:tabular-nums;}
+
+  .tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:18px;}
+  .tile{--w:62px;width:var(--w);height:var(--w);display:grid;place-items:center;cursor:pointer;
+    background:var(--blue);color:#fff;border:0;border-radius:7px;font-weight:800;font-size:24px;font-variant-numeric:tabular-nums;
+    user-select:none;transition:transform .08s,background .18s,box-shadow .1s;}
+  .tile:active{transform:scale(.96);}
+  .tile.pending{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--blue);}
+  .tile.used{background:var(--grey);pointer-events:none;}
+  .tile.hit{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--good);}
+  .tile.pop{animation:pop .28s ease;}
+  .tile:focus-visible{outline:3px solid var(--good);outline-offset:2px;}
+  @keyframes pop{0%{transform:scale(.5);opacity:0}60%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}
+  @media(max-width:380px){.tile{--w:52px;font-size:20px;}}
+
+  .ops{display:flex;justify-content:space-between;gap:10px;margin:0 auto 20px;max-width:380px;}
+  .op{width:56px;height:56px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:26px;font-weight:800;
+    cursor:pointer;display:grid;place-items:center;transition:transform .08s,background .12s;}
+  .op:active{transform:scale(.93);}
+  .op.sel{background:var(--blue-d);box-shadow:0 0 0 3px #fff,0 0 0 6px var(--blue-d);}
+  .op:disabled{opacity:.45;}
+  .op:focus-visible{outline:2px solid var(--good);outline-offset:2px;}
+
+  /* running list of calculations */
+  #eqlist{margin-bottom:6px;}
+  .erow{display:grid;grid-template-columns:var(--eb) var(--ec) var(--eb) 22px var(--eb) 34px;gap:8px;align-items:center;
+    width:max-content;margin:0 auto 8px;}
+  .ebox{width:var(--eb);height:var(--eb);border-radius:7px;display:grid;place-items:center;font-weight:800;font-size:22px;font-variant-numeric:tabular-nums;}
+  .ebox.empty{background:#fff;border:2px solid var(--empty);color:var(--ink);}
+  .ebox.fill{background:#fff;border:2px solid var(--blue);color:var(--ink);}
+  .ebox.used{background:var(--grey);color:#fff;}
+  .ebox.res{background:var(--blue);color:#fff;cursor:default;}
+  .ebox.res.tap{cursor:pointer;}
+  .ebox.res.used{background:var(--grey);}
+  .ebox.res.err{background:#fff;border:2px solid var(--bad);color:var(--bad);}
+  .ebox.pending{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--blue);}
+  .ebox.hit{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--good);}
+  .ecirc{width:var(--ec);height:var(--ec);border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:20px;}
+  .ecirc.empty{border:2px solid var(--empty);color:var(--empty);}
+  .ecirc.fill{background:var(--blue);color:#fff;}
+  .ecirc.used{background:var(--grey);color:#fff;}
+  .eqs{color:var(--empty);font-weight:800;font-size:22px;text-align:center;}
+  .etrash{border:0;background:none;padding:0;color:var(--blue);cursor:pointer;display:grid;place-items:center;}
+  .etrash:disabled{color:#cdd6e6;cursor:default;}
+  .etrash svg{width:24px;height:24px;}
+  .etrash:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px;}
+  @media(max-width:380px){:root{--eb:50px;--ec:40px;}.ebox{font-size:19px;}}
+  @keyframes slidein{from{opacity:0;transform:translateY(-10px) scale(.96);}to{opacity:1;transform:none;}}
+  .erow.slidein{animation:slidein .32s cubic-bezier(.2,.7,.3,1);}
+  @keyframes popres{0%{transform:scale(.55);}55%{transform:scale(1.12);}100%{transform:scale(1);}}
+  .erow.slidein .ebox.res{animation:popres .4s ease .06s both;}
+
+  .status{min-height:20px;text-align:center;font-size:14px;margin:12px 4px 16px;color:var(--muted);font-weight:600;}
+  .status.good{color:var(--good);} .status.bad{color:var(--bad);}
+
+  .seg{display:flex;background:#f2f4f7;border-radius:11px;padding:4px;gap:4px;margin-bottom:12px;}
+  .seg button{flex:1;border:0;background:none;color:var(--muted);font-family:var(--sans);font-weight:700;font-size:13px;
+    padding:9px 4px;border-radius:8px;cursor:pointer;transition:background .12s,color .12s;}
+  .seg button[aria-pressed="true"]{background:var(--blue);color:#fff;}
+  .seg button:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}
+
+  .timerow{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+  .timerow label{font-size:13px;font-weight:700;color:var(--muted);}
+  select{flex:1;font-family:var(--sans);font-weight:700;font-size:14px;color:var(--ink);background:#fff;border:1px solid var(--line);
+    border-radius:10px;padding:11px 12px;cursor:pointer;}
+  select:focus-visible{outline:2px solid var(--blue);}
+
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);font-family:var(--sans);font-weight:700;font-size:14px;
+    padding:13px 10px;border-radius:11px;cursor:pointer;transition:border-color .12s,transform .08s,background .12s;}
+  .btn:active{transform:translateY(1px);} .btn:hover{border-color:#c9ced7;} .btn:disabled{opacity:.4;cursor:default;}
+  .btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}
+  .btn.primary{width:100%;background:var(--blue);border-color:var(--blue);color:#fff;font-size:15px;margin-bottom:10px;}
+  .btn.primary:hover{background:var(--blue-d);}
+  .btn.danger:hover{border-color:var(--bad);color:var(--bad);}
+  .brow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+
+  details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;}
+  summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:700;list-style:none;}
+  summary::-webkit-details-marker{display:none;} summary::before{content:"▸ ";} details[open] summary::before{content:"▾ ";}
+  .soln{font-size:13px;line-height:1.7;margin-top:8px;font-variant-numeric:tabular-nums;}
+  .soln .step{color:var(--muted);} .soln .step b{color:var(--good);}
+  .foot{text-align:center;color:#aab1bd;font-size:11px;margin-top:18px;}
+
+  .overlay{position:fixed;inset:0;background:rgba(20,25,35,.5);display:none;align-items:center;justify-content:center;padding:18px;z-index:20;}
+  .overlay.show{display:flex;}
+  .modal{width:100%;max-width:420px;background:#fff;border-radius:16px;padding:22px;max-height:86dvh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+  .modal h2{margin:0 0 4px;font-size:19px;} .modal .note{color:var(--muted);font-size:12px;margin:0 0 16px;}
+  .modal p{font-size:14px;line-height:1.55;color:#4a4f59;} .modal p b{color:var(--ink);}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px;}
+  .stat{background:#f5f7fa;border-radius:11px;padding:11px 4px;text-align:center;}
+  .stat .n{font-weight:900;font-size:22px;font-variant-numeric:tabular-nums;} .stat .k{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-top:2px;}
+  .stat .n.win{color:var(--good);} .stat .n.loss{color:var(--bad);}
+  .hsub{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px;}
+  .session{text-align:center;font-size:13px;font-weight:700;color:var(--muted);margin-top:12px;}
+  .pb{display:flex;flex-direction:column;gap:6px;}
+  .pbrow{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;font-size:13px;padding:8px 10px;background:#f5f7fa;border-radius:9px;}
+  .pbrow .diff{text-transform:capitalize;font-weight:700;}
+  .pbrow .meta{color:var(--muted);font-variant-numeric:tabular-nums;min-width:64px;text-align:right;}
+  .hist{display:flex;flex-direction:column;gap:6px;}
+  .hrow{display:flex;align-items:center;gap:9px;font-size:13px;padding:8px 10px;background:#f5f7fa;border-radius:9px;}
+  .chip{font-weight:800;font-size:10px;padding:3px 7px;border-radius:5px;letter-spacing:.5px;}
+  .chip.win{background:rgba(46,158,107,.14);color:var(--good);} .chip.loss{background:rgba(214,69,69,.13);color:var(--bad);}
+  .hrow .meta{color:var(--muted);font-variant-numeric:tabular-nums;} .hrow .diff{text-transform:capitalize;} .hrow .grow{flex:1;}
+  .modal-actions{display:flex;gap:10px;margin-top:18px;} .empty{color:var(--muted);font-size:13px;text-align:center;padding:14px;}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <button class="icon-btn" id="help" aria-label="How to play">?</button>
+    <div class="title">COUNTLE<span class="inf">∞</span></div>
+    <div class="timer" id="timer">5:00</div>
+  </header>
+  <div class="divider"></div>
+
+  <div class="target"><div class="num" id="target">—</div></div>
+  <div class="tiles" id="tiles" aria-label="Number tiles"></div>
+
+  <div class="ops" role="group" aria-label="Operations">
+    <button class="op" data-op="+" aria-label="plus">+</button>
+    <button class="op" data-op="−" aria-label="minus">−</button>
+    <button class="op" data-op="×" aria-label="times">×</button>
+    <button class="op" data-op="÷" aria-label="divide">÷</button>
+  </div>
+
+  <div id="eqlist" aria-label="Your calculations"></div>
+
+  <div class="status" id="status">Pick a number, an operation, then another number.</div>
+
+  <div class="seg" role="group" aria-label="Difficulty">
+    <button data-diff="easy" aria-pressed="false">Easy</button>
+    <button data-diff="medium" aria-pressed="true">Medium</button>
+    <button data-diff="hard" aria-pressed="false">Hard</button>
+    <button data-diff="expert" aria-pressed="false">Expert</button>
+  </div>
+
+  <div class="timerow">
+    <label for="timeSel">Time limit</label>
+    <select id="timeSel">
+      <option value="none">No limit (count up)</option>
+      <option value="30">30 seconds</option>
+      <option value="60">1 minute</option>
+      <option value="120">2 minutes</option>
+      <option value="180">3 minutes</option>
+      <option value="300" selected>5 minutes</option>
+      <option value="600">10 minutes</option>
+    </select>
+  </div>
+
+  <button class="btn primary" id="new">New puzzle</button>
+  <div class="brow">
+    <button class="btn" id="reset">Clear all</button>
+    <button class="btn danger" id="giveup">Give up</button>
+    <button class="btn" id="stats">Record</button>
+  </div>
+  <div class="session" id="session">This session — no games yet</div>
+
+  <details>
+    <summary>Show a solution</summary>
+    <div class="soln" id="soln">Reveal one way to reach the target.</div>
+  </details>
+
+  <div class="foot">Guaranteed solvable · four difficulty tiers · your record saves on this device</div>
+</div>
+
+<div class="overlay" id="helpOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="How to play">
+    <h2>How to play</h2>
+    <p>Reach the <b>target</b> using the six numbers and <b>+ − × ÷</b>. Tap a number, tap an operation,
+    then tap a second number — the calculation appears in the list, and its result becomes a new blue tile you can use again.</p>
+    <p>Each number is used <b>once</b>, and every step must stay a <b>positive whole number</b> — no negatives, no fractions.
+    Keep building until a result equals the target. The trash on any row removes that calculation.</p>
+    <p>The clock starts the moment a new puzzle appears. With a time limit, running out (or <b>Give up</b>) is a loss — and you'll see how close you got.
+    Every puzzle is guaranteed solvable, and <b>difficulty</b> is set by how many distinct solutions exist: Easy has dozens, Expert often just one.</p>
+    <div class="modal-actions"><button class="btn primary" id="helpClose" style="margin:0">Got it</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Your record">
+    <h2>Your record</h2>
+    <p class="note" id="storeNote"></p>
+    <p class="note" id="sessionModal" style="font-weight:700;color:var(--ink);margin-top:-8px">No games yet this session</p>
+    <div class="grid4">
+      <div class="stat"><div class="n" id="sPlayed">0</div><div class="k">Played</div></div>
+      <div class="stat"><div class="n" id="sWinPct">0%</div><div class="k">Win %</div></div>
+      <div class="stat"><div class="n" id="sStreak">0</div><div class="k">Streak</div></div>
+      <div class="stat"><div class="n" id="sMax">0</div><div class="k">Max streak</div></div>
+    </div>
+    <div class="grid4">
+      <div class="stat"><div class="n win" id="sWon">0</div><div class="k">Won</div></div>
+      <div class="stat"><div class="n loss" id="sLost">0</div><div class="k">Lost</div></div>
+      <div class="stat"><div class="n" id="sBest">—</div><div class="k">Best time</div></div>
+      <div class="stat"><div class="n" id="sAvg">—</div><div class="k">Avg steps</div></div>
+    </div>
+    <div class="hsub">Personal bests (all-time)</div>
+    <div class="pb" id="pb"></div>
+    <div class="hsub">Recent games</div>
+    <div class="hist" id="hist"></div>
+    <div class="modal-actions">
+      <button class="btn danger" id="resetStats" style="flex:1">Reset record</button>
+      <button class="btn primary" id="closeStats" style="flex:1;margin:0">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===================== SOLVER + DIFFICULTY (calibrated) ===================== */
+const LARGE=[25,50,75,100], SMALL=[1,2,3,4,5,6,7,8,9,10];
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+function draw(lc){
+  const L=[...LARGE].sort(()=>Math.random()-.5).slice(0,lc);
+  const S=[...SMALL,...SMALL].sort(()=>Math.random()-.5).slice(0,6-lc);
+  return [...L,...S].sort((a,b)=>a-b);
+}
+function analyze(nums,target){
+  let minNums=Infinity,addSubOnly=false,divFree=false,nodes=0,example=null,many=false;
+  const NODE_CAP=200000, SOL_CAP=70, MANY=55; const sols=new Set();
+  const start=nums.map(n=>({v:n,size:1,mul:false,div:false,e:String(n),steps:[]}));
+  function rec(items){
+    if(nodes>NODE_CAP||many) return;
+    for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+      const a=items[i],b=items[j],hi=a.v>=b.v?a:b,lo=a.v>=b.v?b:a;
+      const pe=(x,y,op)=>(x.e<=y.e?`(${x.e}${op}${y.e})`:`(${y.e}${op}${x.e})`);
+      const cs=[{v:a.v+b.v,mul:false,div:false,e:pe(a,b,'+'),op:'+'},{v:a.v*b.v,mul:true,div:false,e:pe(a,b,'*'),op:'×'}];
+      if(hi.v-lo.v>0)cs.push({v:hi.v-lo.v,mul:false,div:false,e:`(${hi.e}-${lo.e})`,op:'−',hi,lo});
+      if(lo.v!==0&&hi.v%lo.v===0)cs.push({v:hi.v/lo.v,mul:false,div:true,e:`(${hi.e}/${lo.e})`,op:'÷',hi,lo});
+      for(const c of cs){
+        nodes++; if(nodes>NODE_CAP||many) return;
+        const size=a.size+b.size,mul=a.mul||b.mul||c.mul,div=a.div||b.div||c.div;
+        const L=(c.op==='−'||c.op==='÷')?c.hi.v:a.v, R=(c.op==='−'||c.op==='÷')?c.lo.v:b.v;
+        const steps=a.steps.concat(b.steps,[`${L} ${c.op} ${R} = ${c.v}`]);
+        if(c.v===target){
+          if(sols.size<SOL_CAP)sols.add(c.e); if(sols.size>=MANY)many=true;
+          if(size<minNums){minNums=size;example=steps;}
+          if(!mul&&!div)addSubOnly=true; if(!div)divFree=true; continue;
+        }
+        if(items.length>2){const rest=[];for(let k=0;k<items.length;k++)if(k!==i&&k!==j)rest.push(items[k]);rest.push({v:c.v,size,mul,div,e:c.e,steps});rec(rest);}
+      }
+    }
+  }
+  rec(start);
+  return {hit:sols.size>0, sols:many?MANY:sols.size, many, minNums, addSubOnly, divRequired:!divFree, example};
+}
+function classify(f){
+  if(!f.hit) return null;
+  if(f.sols<=2) return 'expert';
+  if(f.sols<=8) return 'hard';
+  if(f.many||f.sols>=50) return 'easy';
+  return 'medium';
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function generateAsync(diff,maxA=500){
+  let fb=null;
+  for(let a=0;a<maxA;a++){
+    const nums=draw(ri(0,4)), target=ri(101,999), f=analyze(nums,target);
+    if(f.hit){ if(!fb)fb={nums,target,f,difficulty:diff}; if(classify(f)===diff) return {nums,target,f,difficulty:diff}; }
+    if(a%2===1) await sleep(0);
+  }
+  return {...fb, difficulty:diff, relaxed:true};
+}
+let prefetch=null;
+function startPrefetch(){ const d=difficulty; prefetch={diff:d, promise:generateAsync(d)}; }
+
+/* ===================== PERSISTENT RECORD ===================== */
+const STORE_KEY='countle-infinite-stats-v2';
+const storageOK=(()=>{try{const k='__t';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}catch(e){return false;}})();
+let memStats=null;
+function defaultBest(){return{easy:{time:null,steps:null},medium:{time:null,steps:null},hard:{time:null,steps:null},expert:{time:null,steps:null}};}
+function blankStats(){return{played:0,won:0,lost:0,streak:0,maxStreak:0,bestTime:null,stepSum:0,stepGames:0,best:defaultBest(),history:[]};}
+function loadStats(){
+  let s=blankStats();
+  if(storageOK){ try{ const r=localStorage.getItem(STORE_KEY); if(r){ const p=JSON.parse(r); s={...s,...p, best:{...defaultBest(), ...(p.best||{})}}; } }catch(e){} }
+  else { s=memStats||(memStats=blankStats()); }
+  return s;
+}
+let session={wins:0,losses:0};
+function saveStats(s){ memStats=s; if(storageOK){try{localStorage.setItem(STORE_KEY,JSON.stringify(s));}catch(e){}} }
+let stats=loadStats();
+
+/* ===================== DOM ===================== */
+function $(s){return document.querySelector(s);}
+const tilesEl=$('#tiles'),eqlistEl=$('#eqlist'),statusEl=$('#status'),targetEl=$('#target'),solnEl=$('#soln'),timerEl=$('#timer');
+
+/* ===================== TIMER ===================== */
+let clockMode='300';
+let timer={limit:300,countUp:false,started:false,done:false,raf:null,startTs:0,elapsed:0,remaining:300};
+function fmt(s){s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function resetTimerReady(){
+  cancelAnimationFrame(timer.raf);
+  const countUp=clockMode==='none'; const limit=countUp?0:parseInt(clockMode,10);
+  timer={limit,countUp,started:false,done:false,raf:null,startTs:0,elapsed:0,remaining:limit};
+  timerEl.classList.remove('low'); timerEl.textContent=countUp?'0:00':fmt(limit);
+}
+function startTimer(){ if(timer.started||timer.done) return; timer.started=true; timer.startTs=performance.now(); tick(); }
+function tick(){
+  if(!timer.started||timer.done) return;
+  const el=(performance.now()-timer.startTs)/1000;
+  if(timer.countUp){ timer.elapsed=el; timerEl.textContent=fmt(el); }
+  else{
+    timer.remaining=Math.max(0,timer.limit-el); timer.elapsed=timer.limit-timer.remaining;
+    timerEl.textContent=fmt(timer.remaining);
+    timerEl.classList.toggle('low', timer.remaining<=Math.max(10,timer.limit*0.1));
+    if(timer.remaining<=0){ timer.done=true; timerEl.textContent='0:00'; loseGame("Time's up!"); return; }
+  }
+  timer.raf=requestAnimationFrame(tick);
+}
+function stopTimer(){ timer.done=true; cancelAnimationFrame(timer.raf); }
+
+/* ===================== GAME STATE ===================== */
+let difficulty='medium';
+let puzzle=null, tiles=[], history=[], nextId=0, gameOver=false;
+let eq={a:null,op:null,b:null,err:false};
+let justCommitted=null;
+function resetEq(){ eq={a:null,op:null,b:null,err:false}; }
+function setStatus(m,k){ statusEl.textContent=m; statusEl.className='status'+(k?' '+k:''); }
+function idleStatus(){
+  if(eq.a===null) return 'Pick a number, an operation, then another number.';
+  if(eq.op===null) return 'Now pick an operation.';
+  return 'Now pick a second number.';
+}
+function valOf(id){ const t=tiles.find(x=>x.id===id); return t?t.v:''; }
+
+async function newPuzzle(){
+  setStatus('Generating…'); $('#new').disabled=true;
+  let p;
+  if(prefetch && prefetch.diff===difficulty){ p=await prefetch.promise; } else { p=await generateAsync(difficulty); }
+  applyPuzzle(p); $('#new').disabled=false; startPrefetch();
+}
+function applyPuzzle(p){
+  puzzle=p; targetEl.textContent=p.target;
+  nextId=0; tiles=p.nums.map(v=>({id:nextId++,v,active:true,isResult:false}));
+  history=[]; resetEq(); gameOver=false;
+  solnEl.innerHTML='Reveal one way to reach the target.';
+  const d=solnEl.closest('details'); if(d) d.open=false;
+  resetTimerReady(); setStatus(idleStatus()); render(); startTimer();
+}
+
+const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6"/></svg>';
+
+function render(){
+  // top tiles = originals only
+  tilesEl.innerHTML='';
+  tiles.filter(t=>!t.isResult).forEach(t=>{
+    const b=document.createElement('button');
+    const pending=(t.id===eq.a||t.id===eq.b);
+    b.className='tile'+(t.active?'':' used')+(pending?' pending':'')+(t._hit?' hit':'');
+    b.textContent=t.v; b.setAttribute('aria-label',t.v+(t.active?'':' (used)'));
+    if(t._pop){b.classList.add('pop');t._pop=false;}
+    if(t.active&&!gameOver) b.addEventListener('click',()=>onTile(t.id));
+    tilesEl.appendChild(b);
+  });
+  // running list of calculations + builder row
+  let html='';
+  history.forEach((h,i)=>{
+    const rt=tiles.find(t=>t.id===h.newId), on=rt&&rt.active&&!gameOver;
+    const pending=(h.newId===eq.a||h.newId===eq.b);
+    html+='<div class="erow'+(h.newId===justCommitted?' slidein':'')+'">'
+      +`<div class="ebox used">${valOf(h.aId)}</div>`
+      +`<div class="ecirc used">${h.op}</div>`
+      +`<div class="ebox used">${valOf(h.bId)}</div>`
+      +'<div class="eqs">=</div>'
+      +`<div class="ebox res${rt&&rt.active?'':' used'}${on?' tap':''}${pending?' pending':''}${rt&&rt._hit?' hit':''}" ${on?`data-tile="${h.newId}"`:''}>${valOf(h.newId)}</div>`
+      +`<button class="etrash" data-del="${i}" ${(!(rt&&rt.active)||gameOver)?'disabled':''} aria-label="Delete calculation">${TRASH}</button>`
+      +'</div>';
+  });
+  const a=eq.a!==null, op=!!eq.op, b=eq.b!==null;
+  html+='<div class="erow builder">'
+    +`<div class="ebox ${a?'fill':'empty'}">${a?valOf(eq.a):''}</div>`
+    +`<div class="ecirc ${op?'fill':'empty'}">${op?eq.op:''}</div>`
+    +`<div class="ebox ${b?'fill':'empty'}">${b?valOf(eq.b):''}</div>`
+    +'<div class="eqs">=</div>'
+    +`<div class="ebox ${eq.err?'res err':'empty'}">${eq.err?'✕':''}</div>`
+    +`<button class="etrash" data-del="builder" ${((!a&&!op&&!b)||gameOver)?'disabled':''} aria-label="Clear equation">${TRASH}</button>`
+    +'</div>';
+  eqlistEl.innerHTML=html; justCommitted=null;
+
+  document.querySelectorAll('.op').forEach(o=>{o.classList.toggle('sel',o.dataset.op===eq.op);o.disabled=gameOver;});
+  $('#giveup').disabled=gameOver; $('#reset').disabled=gameOver||history.length===0;
+}
+
+/* ---- interaction ---- */
+function onTile(id){
+  if(gameOver) return; startTimer();
+  const t=tiles.find(x=>x.id===id); if(!t||!t.active) return;
+  if(eq.a===null){ eq.a=id; }
+  else if(eq.op===null){ eq.a=(id===eq.a?null:id); }
+  else { eq.b=id; eq.err=false; tryComplete(); }
+  if(!gameOver) setStatus(idleStatus());
+  render();
+}
+function onOp(op){
+  if(gameOver) return;
+  if(eq.a===null){ flashStatus('Pick a number first.','bad'); return; }
+  startTimer(); eq.op=op; eq.err=false;
+  if(eq.b!==null) tryComplete();
+  if(!gameOver) setStatus(idleStatus());
+  render();
+}
+function compute(a,op,b){
+  if(op==='+')return a+b; if(op==='×')return a*b;
+  if(op==='−'){const r=Math.abs(a-b);return r>0?r:null;}
+  if(op==='÷'){const hi=Math.max(a,b),lo=Math.min(a,b);return(lo!==0&&hi%lo===0)?hi/lo:null;}
+  return null;
+}
+function tryComplete(){
+  if(eq.a===null||eq.op===null||eq.b===null) return;
+  const a=tiles.find(t=>t.id===eq.a), b=tiles.find(t=>t.id===eq.b);
+  const res=compute(a.v,eq.op,b.v);
+  if(res===null){ eq.err=true; flashStatus(a.v+' '+eq.op+' '+b.v+' '+(eq.op==='÷'?"doesn't divide evenly":"can't go negative or zero")+'.','bad'); return; }
+  a.active=false; b.active=false;
+  const nt={id:nextId++,v:res,active:true,isResult:true,_pop:true};
+  tiles.push(nt); history.push({aId:eq.a,bId:eq.b,newId:nt.id,op:eq.op}); justCommitted=nt.id;
+  const done=(res===puzzle.target); if(done) nt._hit=true;
+  resetEq();
+  if(done){ render(); win(); return; }
+  setStatus(a.v+' '+history[history.length-1].op+' '+b.v+' = '+res+'. Keep going!','good');
+}
+function deleteRow(i){
+  if(gameOver) return;
+  const h=history[i]; if(!h) return;
+  const rt=tiles.find(t=>t.id===h.newId); if(!rt||!rt.active) return; // only remove unused results
+  tiles=tiles.filter(t=>t.id!==h.newId);
+  const a=tiles.find(t=>t.id===h.aId), b=tiles.find(t=>t.id===h.bId);
+  if(a)a.active=true; if(b)b.active=true;
+  history.splice(i,1);
+  if(eq.a===h.newId)eq.a=null; if(eq.b===h.newId)eq.b=null; eq.err=false;
+  setStatus('Calculation removed.'); render();
+}
+function undoLast(){ for(let i=history.length-1;i>=0;i--){ const rt=tiles.find(t=>t.id===history[i].newId); if(rt&&rt.active){ deleteRow(i); return; } } }
+function clearBuilder(){ resetEq(); setStatus(idleStatus()); render(); }
+function resetAll(){
+  if(gameOver) return;
+  tiles=tiles.filter(t=>!t.isResult).map(t=>({...t,active:true}));
+  history=[]; resetEq(); setStatus('Cleared — back to the six numbers.'); render();
+}
+function closestReached(){
+  let best=null;
+  tiles.filter(t=>t.active).forEach(t=>{const d=Math.abs(t.v-puzzle.target);if(best===null||d<best.d)best={v:t.v,d};});
+  return best;
+}
+
+/* ---- outcomes ---- */
+function win(){
+  if(gameOver) return; gameOver=true; stopTimer();
+  const steps=history.length, time=timer.started?Math.round((performance.now()-timer.startTs)/1000):0;
+  setStatus('🎉 Solved in '+steps+' step'+(steps===1?'':'s')+' · '+fmt(time)+'! Tap “New puzzle”.','good');
+  recordOutcome('win',{steps,time}); render();
+}
+function loseGame(reason){
+  if(gameOver) return; gameOver=true; stopTimer();
+  const near=closestReached();
+  const nearTxt=near?(near.d===0?'':' Closest you reached: '+near.v+' ('+near.d+' away).'):'';
+  setStatus(reason+nearTxt+' Tap “New puzzle”.','bad');
+  recordOutcome('loss',{closest:near?near.d:null}); showSolution(); render();
+}
+function giveUp(){ if(!gameOver) loseGame('Gave up.'); }
+function recordOutcome(result,extra){
+  stats.played++;
+  const rec={t:Date.now(),diff:difficulty,target:puzzle.target,result,mode:clockMode};
+  if(result==='win'){
+    session.wins++;
+    stats.won++; stats.streak++; stats.maxStreak=Math.max(stats.maxStreak,stats.streak);
+    stats.stepSum+=extra.steps; stats.stepGames++;
+    if(clockMode!=='none'&&(stats.bestTime===null||extra.time<stats.bestTime)) stats.bestTime=extra.time;
+    const b=stats.best[difficulty];
+    if(extra.time>0 && (b.time===null||extra.time<b.time)) b.time=extra.time;
+    if(b.steps===null||extra.steps<b.steps) b.steps=extra.steps;
+    rec.steps=extra.steps; rec.time=extra.time;
+  } else { session.losses++; stats.lost++; stats.streak=0; rec.closest=extra.closest; }
+  stats.history.unshift(rec); stats.history=stats.history.slice(0,20); saveStats(stats);
+  updateSessionLine();
+}
+function updateSessionLine(){
+  const total=session.wins+session.losses;
+  const el=$('#session');
+  if(el) el.textContent = total ? ('This session — '+session.wins+' W · '+session.losses+' L') : 'This session — no games yet';
+  const m=$('#sessionModal');
+  if(m) m.textContent = total ? (session.wins+' won · '+session.losses+' lost this session') : 'No games yet this session';
+}
+function showSolution(){
+  const ex=puzzle&&puzzle.f&&puzzle.f.example;
+  if(!ex){solnEl.textContent='No stored solution.';return;}
+  solnEl.innerHTML=ex.map((s,i)=>'<div class="step">'+(i+1)+'. '+s.replace(/= (\d+)$/,'= <b>$1</b>')+'</div>').join('');
+  const d=solnEl.closest('details'); if(d) d.open=true;
+}
+let flashTimer=null;
+function flashStatus(m,k){ setStatus(m,k); clearTimeout(flashTimer); flashTimer=setTimeout(()=>{ if(!gameOver) setStatus(idleStatus()); },1800); }
+
+/* ---- stats UI ---- */
+function openStats(){
+  $('#sPlayed').textContent=stats.played;
+  $('#sWinPct').textContent=(stats.played?Math.round(stats.won/stats.played*100):0)+'%';
+  $('#sStreak').textContent=stats.streak; $('#sMax').textContent=stats.maxStreak;
+  $('#sWon').textContent=stats.won; $('#sLost').textContent=stats.lost;
+  $('#sBest').textContent=stats.bestTime!==null?fmt(stats.bestTime):'—';
+  $('#sAvg').textContent=stats.stepGames?(stats.stepSum/stats.stepGames).toFixed(1):'—';
+  $('#storeNote').textContent=storageOK?'Saved on this device.':'Session-only in this preview — persists when you open or host the file directly.';
+  updateSessionLine();
+  $('#pb').innerHTML=['easy','medium','hard','expert'].map(d=>{
+    const b=(stats.best&&stats.best[d])||{time:null,steps:null};
+    const time=b.time!=null?('⏱ '+fmt(b.time)):'⏱ —';
+    const steps=b.steps!=null?(b.steps+' steps'):'— steps';
+    return '<div class="pbrow"><span class="diff">'+d+'</span><span class="meta">'+time+'</span><span class="meta">'+steps+'</span></div>';
+  }).join('');
+  const h=$('#hist');
+  if(!stats.history.length){ h.innerHTML='<div class="empty">No games yet. Solve one to start your record.</div>'; }
+  else h.innerHTML=stats.history.map(r=>{
+    const chip='<span class="chip '+(r.result==='win'?'win':'loss')+'">'+(r.result==='win'?'WON':'LOST')+'</span>';
+    const detail=r.result==='win'?(r.steps+' steps · '+fmt(r.time||0)):(r.closest!=null?(r.closest===0?'—':r.closest+' away'):'—');
+    return '<div class="hrow">'+chip+'<span class="diff">'+r.diff+'</span><span class="meta">→ '+r.target+'</span><span class="grow"></span><span class="meta">'+detail+'</span></div>';
+  }).join('');
+  $('#overlay').classList.add('show');
+}
+function closeStats(){ $('#overlay').classList.remove('show'); }
+function resetStatsConfirm(){ if(confirm('Erase your entire record on this device?')){ stats=blankStats(); saveStats(stats); openStats(); } }
+
+/* ===================== WIRING ===================== */
+document.querySelectorAll('.seg button').forEach(btn=>btn.addEventListener('click',()=>{
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed','false'));
+  btn.setAttribute('aria-pressed','true'); difficulty=btn.dataset.diff; prefetch=null; newPuzzle();
+}));
+document.querySelectorAll('.op').forEach(o=>o.addEventListener('click',()=>onOp(o.dataset.op)));
+eqlistEl.addEventListener('click',e=>{
+  const del=e.target.closest('[data-del]');
+  if(del){ const d=del.dataset.del; if(d==='builder') clearBuilder(); else deleteRow(+d); return; }
+  const tile=e.target.closest('[data-tile]');
+  if(tile){ onTile(+tile.dataset.tile); }
+});
+$('#reset').addEventListener('click',resetAll);
+$('#giveup').addEventListener('click',giveUp);
+$('#new').addEventListener('click',newPuzzle);
+$('#timeSel').addEventListener('change',e=>{
+  clockMode=e.target.value;
+  if(!gameOver && history.length===0){ resetTimerReady(); startTimer(); }   // no moves yet: apply live
+  else if(!gameOver){ setStatus('New time limit applies to your next puzzle.'); }
+});
+$('#soln').closest('details').addEventListener('toggle',function(){ if(this.open) showSolution(); });
+$('#stats').addEventListener('click',openStats);
+$('#closeStats').addEventListener('click',closeStats);
+$('#resetStats').addEventListener('click',resetStatsConfirm);
+$('#overlay').addEventListener('click',e=>{ if(e.target===$('#overlay')) closeStats(); });
+$('#help').addEventListener('click',()=>$('#helpOverlay').classList.add('show'));
+$('#helpClose').addEventListener('click',()=>$('#helpOverlay').classList.remove('show'));
+$('#helpOverlay').addEventListener('click',e=>{ if(e.target===$('#helpOverlay')) $('#helpOverlay').classList.remove('show'); });
+
+document.addEventListener('keydown',e=>{
+  if($('#overlay').classList.contains('show')||$('#helpOverlay').classList.contains('show')){ if(e.key==='Escape'){closeStats();$('#helpOverlay').classList.remove('show');} return; }
+  if(e.key==='+'||e.key==='-'||e.key==='*'||e.key==='/'){const m={'+':'+','-':'−','*':'×','/':'÷'};onOp(m[e.key]);e.preventDefault();}
+  else if(e.key.toLowerCase()==='u'){undoLast();}
+  else if(e.key.toLowerCase()==='n'){newPuzzle();}
+  else if(e.key.toLowerCase()==='g'){giveUp();}
+  else if(e.key==='Backspace'){clearBuilder();e.preventDefault();}
+});
+
+updateSessionLine();
+newPuzzle();
+</script>
+</body>
+</html>
